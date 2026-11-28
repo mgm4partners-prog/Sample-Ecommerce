@@ -254,12 +254,12 @@ export default async function cartPage(ctx) { // eslint-disable-line no-unused-v
           h('button', {
             type: 'button', class: 'p-link p-link--danger',
             onClick: () => {
-              const modal = openModal({
+              openModal({
                 title: 'Empty your cart?',
                 content: h('p', null, 'All items will be removed. Items saved for later are kept.'),
                 actions: [
-                  { text: 'Cancel', variant: 'secondary', onClick: () => modal.close() },
-                  { text: 'Empty cart', variant: 'danger', onClick: () => { clearCart(); modal.close(); toast('Cart emptied', 'info'); } },
+                  { text: 'Cancel', variant: 'ghost' },
+                  { text: 'Empty cart', variant: 'danger', onClick: () => { clearCart(); toast('Cart emptied', 'info'); } },
                 ],
               });
             },

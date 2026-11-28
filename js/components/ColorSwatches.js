@@ -50,12 +50,17 @@ export function isLight(css) {
 
 /**
  * Normalize an option given as a string or `{name, value?, count?}`.
- * @param {string|{name?:string,value?:string,label?:string,id?:string,count?:number}} c
+ * @param {string|{name?:string,value?:string,label?:string,id?:string,count?:number,hex?:string}} c
  */
 export function colorOption(c) {
-  if (typeof c === 'string') return { value: c, label: c, count: null };
+  if (typeof c === 'string') return { value: c, label: c, count: null, css: colorToCss(c) };
   const value = c?.value ?? c?.name ?? c?.id ?? c?.label ?? '';
-  return { value: String(value), label: String(c?.label ?? c?.name ?? value), count: c?.count ?? null };
+  return {
+    value: String(value),
+    label: String(c?.label ?? c?.name ?? value),
+    count: c?.count ?? null,
+    css: c?.hex ? String(c.hex) : colorToCss(String(value)),
+  };
 }
 
 let seq = 0;
@@ -81,7 +86,7 @@ export function ColorSwatches({ colors = [], value, onChange = () => {}, label =
 
   const selectedText = h('span', { class: 'c-swatches__value' });
   const buttons = opts.map((o) => {
-    const css = colorToCss(o.value);
+    const css = o.css;
     const disabled = unavailable.includes(o.value);
     const b = h('button', {
       class: `c-swatches__swatch${isLight(css) ? ' is-light' : ''}`,

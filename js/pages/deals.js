@@ -1,7 +1,6 @@
 /**
- * /deals — every discounted product. The catalog service has no "on sale"
- * filter, so we pull the on-sale set once and filter/sort/paginate locally
- * via the listing engine's in-memory source.
+ * /deals — every discounted product: the shared listing fixed to
+ * `onSale: true`, with a weekly countdown banner and headline stats.
  */
 import { h, icon } from '../core/dom.js';
 import { percent } from '../core/format.js';
@@ -37,8 +36,16 @@ export default async function dealsPage(ctx) {
       h('h2', { class: 'p-deals__headline' }, 'Fresh markdowns, every week'),
       stats),
     h('div', { class: 'p-deals__timer' },
-      h('span', { class: 'u-small' }, 'Ends in'),
-      Countdown({ to: endOfWeek().toISOString() })));
+      Countdown({ to: endOfWeek().toISOString(), label: 'Deals end in' })));
+
+  // Headline stats are best-effort and load independently of the listing.
+  getOnSale(1000).then((items) => {
+    const list = items || [];
+    const best = list.reduce((m, p) => Math.max(m, discountRatio(p)), 0);
+    stats.textContent = list.length
+      ? `${list.length} products on sale — save up to ${percent(best)}.`
+      : 'No deals right now — check back soon.';
+  }).catch(() => { stats.textContent = 'Limited-time prices, updated weekly.'; });
 
   return createListing({
     ctx,
@@ -46,15 +53,8 @@ export default async function dealsPage(ctx) {
     title: 'Deals & offers',
     subtitle: 'Limited-time prices on products across the store.',
     crumbs: [{ label: 'Deals' }],
+    fixed: { onSale: true },
     pageClass: 'p-deals',
     intro,
-    localSource: async () => {
-      const items = (await getOnSale(1000)) || [];
-      const best = items.reduce((m, p) => Math.max(m, discountRatio(p)), 0);
-      stats.textContent = items.length
-        ? `${items.length} products on sale — save up to ${percent(best)}.`
-        : 'No deals right now — check back soon.';
-      return items;
-    },
   });
 }

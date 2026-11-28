@@ -10,11 +10,12 @@
  *  - active filter chips with per-chip removal and "clear all"
  *  - result counts, skeletons while loading, empty and error states
  *  - mobile filter drawer
- *  - either the catalog service (`listProducts`) or a local in-memory source
- *    (used by /deals, which has no server-side "on sale" filter)
+ *  - route-fixed constraints (category, brand, search query, on-sale) that
+ *    are hidden from the URL and from the removable chips
  *
  * URL query keys: q, cat, brand (comma ids), min, max (whole dollars),
- * rating, stock ('1'), color (comma), sort, page, view ('grid'|'list').
+ * rating, stock ('1'), sale ('1'), color (comma), size (comma), sort, page,
+ * view ('grid'|'list').
  */
 import { h, icon } from '../core/dom.js';
 import { money, number, pluralize } from '../core/format.js';
@@ -24,7 +25,7 @@ import { SortSelect } from '../components/SortSelect.js';
 import { Pagination } from '../components/Pagination.js';
 import { ProductGrid } from '../components/ProductGrid.js';
 import {
-  pageHeader, withQuery, pushPath, listParam, intParam, skeletonGrid, errorBlock, empty, colorName,
+  pageHeader, withQuery, pushPath, listParam, intParam, skeletonGrid, errorBlock, empty,
 } from './shared.js';
 
 const PAGE_SIZE = 24;
@@ -43,7 +44,9 @@ export function stateFromQuery(query = {}, defaultSort = 'relevance') {
     q: (query.q || '').trim(),
     categoryId: query.cat || null,
     brandIds: listParam(query.brand),
-    colors: listParam(query.color),
+    colors: listParam(query.color).map((c) => c.toLowerCase()),
+    sizes: listParam(query.size),
+    onSale: query.sale === '1' || query.sale === 'true',
     minPrice: Number.isFinite(min) ? Math.round(min * 100) : null,
     maxPrice: Number.isFinite(max) ? Math.round(max * 100) : null,
     minRating: Number.isFinite(rating) ? rating : null,
@@ -68,6 +71,8 @@ export function queryFromState(s, defaultSort = 'relevance', fixedKeys = []) {
     cat: skip.has('categoryId') ? null : s.categoryId,
     brand: skip.has('brandIds') ? null : s.brandIds,
     color: s.colors,
+    size: s.sizes,
+    sale: !skip.has('onSale') && s.onSale ? '1' : null,
     min: s.minPrice != null ? String(s.minPrice / 100) : null,
     max: s.maxPrice != null ? String(s.maxPrice / 100) : null,
     rating: s.minRating || null,
@@ -75,96 +80,6 @@ export function queryFromState(s, defaultSort = 'relevance', fixedKeys = []) {
     sort: s.sort !== defaultSort ? s.sort : null,
     page: s.page > 1 ? s.page : null,
     view: s.view === 'list' ? 'list' : null,
-  };
-}
-
-/* ---------------------------------------------------------------------------
- * Local (in-memory) query engine — mirrors the listProducts contract.
- * ------------------------------------------------------------------------- */
-
-const colorKey = (c) => colorName(c).toLowerCase();
-
-/** Compare function factory for a sort key. */
-function sorter(sort, q) {
-  switch (sort) {
-    case 'price-asc': return (a, b) => a.price - b.price;
-    case 'price-desc': return (a, b) => b.price - a.price;
-    case 'rating': return (a, b) => (b.rating - a.rating) || (b.reviewCount - a.reviewCount);
-    case 'newest': return (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
-    case 'popular': return (a, b) => (b.reviewCount || 0) - (a.reviewCount || 0);
-    case 'name': return (a, b) => a.name.localeCompare(b.name);
-    default:
-      // "relevance" for local data: biggest discount first, then name match.
-      return (a, b) => {
-        const da = a.compareAtPrice ? (a.compareAtPrice - a.price) / a.compareAtPrice : 0;
-        const db = b.compareAtPrice ? (b.compareAtPrice - b.price) / b.compareAtPrice : 0;
-        if (q) {
-          const ma = a.name.toLowerCase().includes(q) ? 1 : 0;
-          const mb = b.name.toLowerCase().includes(q) ? 1 : 0;
-          if (ma !== mb) return mb - ma;
-        }
-        return db - da;
-      };
-  }
-}
-
-/**
- * Filter/sort/paginate an in-memory product array with facets.
- * Facets are computed over the text-matched set so that selecting a brand
- * does not make all other brands disappear.
- * @param {object[]} all
- * @param {object} params listProducts-style params
- */
-export function localListProducts(all, params) {
-  const q = (params.q || '').toLowerCase();
-  const textMatched = q
-    ? all.filter((p) => `${p.name} ${(p.tags || []).join(' ')} ${p.description || ''}`.toLowerCase().includes(q))
-    : all.slice();
-
-  const brandSet = new Set(params.brandIds || []);
-  const colorSet = new Set((params.colors || []).map((c) => c.toLowerCase()));
-  const items = textMatched.filter((p) => {
-    if (params.categoryId && p.categoryId !== params.categoryId) {
-      const parent = getCategory(p.categoryId);
-      if (!parent || parent.parentId !== params.categoryId) return false;
-    }
-    if (brandSet.size && !brandSet.has(p.brandId)) return false;
-    if (params.minPrice != null && p.price < params.minPrice) return false;
-    if (params.maxPrice != null && p.price > params.maxPrice) return false;
-    if (params.minRating && p.rating < params.minRating) return false;
-    if (params.inStock && !(p.stock > 0)) return false;
-    if (colorSet.size && !(p.colors || []).some((c) => colorSet.has(colorKey(c)))) return false;
-    return true;
-  });
-  items.sort(sorter(params.sort, q));
-
-  const count = (arr, keyFn) => {
-    const map = new Map();
-    for (const p of arr) {
-      for (const k of [].concat(keyFn(p))) if (k) map.set(k, (map.get(k) || 0) + 1);
-    }
-    return map;
-  };
-  const brands = [...count(textMatched, (p) => p.brandId)].map(([id, n]) => ({ id, name: (getBrand(id) || {}).name || id, count: n }));
-  const categories = [...count(textMatched, (p) => p.categoryId)].map(([id, n]) => ({ id, name: (getCategory(id) || {}).name || id, count: n }));
-  const colors = [...count(textMatched, (p) => (p.colors || []).map(colorName))].map(([name, n]) => ({ id: name, name, count: n }));
-  const prices = textMatched.map((p) => p.price);
-
-  const pageSize = params.pageSize || PAGE_SIZE;
-  const pages = Math.max(1, Math.ceil(items.length / pageSize));
-  const page = Math.min(Math.max(1, params.page || 1), pages);
-  return {
-    items: items.slice((page - 1) * pageSize, page * pageSize),
-    total: items.length,
-    page,
-    pageSize,
-    pages,
-    facets: {
-      brands: brands.sort((a, b) => a.name.localeCompare(b.name)),
-      categories: categories.sort((a, b) => a.name.localeCompare(b.name)),
-      colors: colors.sort((a, b) => b.count - a.count),
-      priceRange: prices.length ? { min: Math.min(...prices), max: Math.max(...prices) } : { min: 0, max: 0 },
-    },
   };
 }
 
@@ -182,7 +97,6 @@ export function localListProducts(all, params) {
  * @param {Array} [opts.crumbs] breadcrumb items (Home is prepended)
  * @param {object} [opts.fixed] state fixed by the route, e.g. {categoryId}
  * @param {string} [opts.defaultSort]
- * @param {() => Promise<object[]>} [opts.localSource] in-memory product source
  * @param {Node} [opts.intro] extra content above the toolbar
  * @param {string} [opts.pageClass] extra class for the root
  * @param {(state:object) => Node|null} [opts.emptyHint] custom empty-state content
@@ -192,13 +106,12 @@ export function localListProducts(all, params) {
 export function createListing(opts) {
   const {
     ctx, basePath, title, subtitle, crumbs, fixed = {}, defaultSort = 'relevance',
-    localSource, intro, pageClass, emptyHint, onResult,
+    intro, pageClass, emptyHint, onResult,
   } = opts;
   const fixedKeys = Object.keys(fixed);
   let state = { ...stateFromQuery(ctx.query, defaultSort), ...fixed };
   let lastResult = null;
   let requestId = 0;
-  let localCache = null;
 
   // ----- static scaffolding -----
   const countEl = h('p', { class: 'p-listing__count', 'aria-live': 'polite' }, 'Loading products…');
@@ -300,17 +213,16 @@ export function createListing(opts) {
       minRating: state.minRating || undefined,
       inStock: state.inStock || undefined,
       colors: state.colors.length ? state.colors : undefined,
+      sizes: state.sizes.length ? state.sizes : undefined,
+      onSale: state.onSale || undefined,
       sort: state.sort,
       page: state.page,
       pageSize: PAGE_SIZE,
     };
   }
 
-  async function fetchResults() {
-    if (localSource) {
-      if (!localCache) localCache = await localSource();
-      return localListProducts(localCache, params());
-    }
+  /** Fetch one page of results for the current state. */
+  function fetchResults() {
     return listProducts(params());
   }
 
@@ -352,6 +264,8 @@ export function createListing(opts) {
       minRating: state.minRating,
       inStock: state.inStock,
       colors: state.colors,
+      sizes: state.sizes,
+      onSale: state.onSale,
     };
     // Facets that are fixed by the route are hidden from the panel.
     const shown = { ...(facets || {}) };
@@ -360,6 +274,7 @@ export function createListing(opts) {
     filterHost.replaceChildren(FilterPanel({
       facets: shown,
       value,
+      total: lastResult ? lastResult.total : undefined,
       onChange: (v) => {
         const patch = {};
         if (v) {
@@ -370,6 +285,8 @@ export function createListing(opts) {
           if ('minRating' in v) patch.minRating = v.minRating || null;
           if ('inStock' in v) patch.inStock = !!v.inStock;
           if ('colors' in v) patch.colors = v.colors || [];
+          if ('sizes' in v) patch.sizes = v.sizes || [];
+          if ('onSale' in v && !fixed.onSale) patch.onSale = !!v.onSale;
         }
         update(patch);
       },
@@ -433,6 +350,10 @@ export function createListing(opts) {
     for (const c of state.colors) {
       out.push({ label: `Color: ${c}`, remove: () => update({ colors: state.colors.filter((x) => x !== c) }) });
     }
+    for (const s of state.sizes) {
+      out.push({ label: `Size: ${s}`, remove: () => update({ sizes: state.sizes.filter((x) => x !== s) }) });
+    }
+    if (state.onSale && !fixed.onSale) out.push({ label: 'On sale', remove: () => update({ onSale: false }) });
     if (state.minPrice != null || state.maxPrice != null) {
       const lo = state.minPrice != null ? money(state.minPrice) : 'Any';
       const hi = state.maxPrice != null ? money(state.maxPrice) : 'Any';
@@ -446,7 +367,7 @@ export function createListing(opts) {
   function clearAll() {
     update({
       q: fixed.q ?? (basePath === '/search' ? state.q : ''),
-      categoryId: null, brandIds: [], colors: [], minPrice: null, maxPrice: null, minRating: null, inStock: false,
+      categoryId: null, brandIds: [], colors: [], sizes: [], onSale: false, minPrice: null, maxPrice: null, minRating: null, inStock: false,
     });
   }
 

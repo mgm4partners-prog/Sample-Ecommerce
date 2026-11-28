@@ -38,6 +38,16 @@ function needsOptions(product) {
 }
 
 /**
+ * Color entries may be strings or `{name, hex}` objects.
+ * @param {string|{name?:string}|undefined} c
+ * @returns {string|undefined}
+ */
+function colorName(c) {
+  if (c == null) return undefined;
+  return typeof c === 'object' ? (c.name ?? c.id ?? undefined) : String(c);
+}
+
+/**
  * Add a product to the cart with default options and show a toast.
  * @param {Object} product
  * @param {number} [qty=1]
@@ -45,11 +55,17 @@ function needsOptions(product) {
  */
 export function quickAdd(product, qty = 1, options = {}) {
   try {
-    cart.addToCart(product.id, qty, {
-      color: options.color ?? product.colors?.[0] ?? undefined,
+    const res = cart.addToCart(product.id, qty, {
+      color: options.color ?? colorName(product.colors?.[0]),
       size: options.size ?? product.sizes?.[0] ?? undefined,
     });
-    toast(`Added “${truncate(product.name, 40)}” to your cart`, 'success');
+    // cart.addToCart returns { ok, message }; ok can be true with a "limited stock" message.
+    if (res && res.ok === false) {
+      toast(res.message || 'Could not add to cart', 'error');
+      return false;
+    }
+    const limited = typeof res?.message === 'string' && res.message.startsWith('Only');
+    toast(limited ? res.message : `Added “${truncate(product.name, 40)}” to your cart`, limited ? 'warning' : 'success');
     return true;
   } catch (err) {
     toast(err?.message || 'Could not add to cart', 'error');
@@ -187,12 +203,9 @@ export function ProductCard({ product, variant = 'grid', showActions = true, sho
   };
   compareBtn.addEventListener('click', (e) => {
     e.preventDefault();
-    const before = isCompared();
-    const res = compare.toggleCompare(product.id);
+    // The service shows its own toast when the 4-item limit is reached.
+    compare.toggleCompare(product.id);
     renderCompare();
-    if (!before && !isCompared()) {
-      toast(typeof res === 'object' && res?.message ? res.message : 'You can compare up to 4 products', 'warning');
-    }
   });
 
   const quickBtn = h('button', {

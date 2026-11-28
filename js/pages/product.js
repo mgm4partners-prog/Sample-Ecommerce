@@ -16,10 +16,9 @@ import { getProduct, getRelated, getCategoryPath, getBrand } from '../services/c
 import { addToCart } from '../services/cart.js';
 import { toggleWishlist, isWishlisted } from '../services/wishlist.js';
 import { getCompare, toggleCompare } from '../services/compare.js';
-import { listReviews, addReview, markHelpful, ratingBreakdown } from '../services/reviews.js';
+import { ratingBreakdown } from '../services/reviews.js';
 import { trackView, getRecentlyViewed } from '../services/recently.js';
 import { frequentlyBoughtTogether } from '../services/recommendations.js';
-import { currentUser } from '../services/auth.js';
 import { toast } from '../services/notifications.js';
 import { shippingMethods } from '../data/shipping.js';
 import { Breadcrumbs } from '../components/Breadcrumbs.js';
@@ -37,7 +36,7 @@ import { ReviewForm } from '../components/ReviewForm.js';
 import { ProductImage } from '../components/ProductImage.js';
 import {
   setTitle, productRail, railSkeleton, asyncSlot, productHref, resolveProducts, listenWhileMounted,
-  colorName, discountRatio, withQuery, itemsOf, loadingBlock, errorBlock,
+  colorName, discountRatio, withQuery,
 } from './shared.js';
 import notFound from './notFound.js';
 
@@ -103,8 +102,7 @@ function purchasePanel(product) {
     })) : null;
 
   const sizeBlock = sizes.length ? h('div', { class: 'p-product__opt' },
-    h('div', { class: 'p-product__opt-label' }, 'Size: ', sizeLabel,
-      h('button', { type: 'button', class: 'p-link p-product__sizeguide', onClick: () => sizeGuide() }, 'Size guide')),
+    h('div', { class: 'p-product__opt-label' }, 'Size: ', sizeLabel),
     SizePicker({
       sizes,
       value: selection.size,
@@ -249,20 +247,6 @@ function purchasePanel(product) {
   return { el, sticky, renderWish, renderCompare };
 }
 
-/** Generic size guide modal content (lazy-loaded Modal). */
-async function sizeGuide() {
-  const { openModal } = await import('../components/Modal.js');
-  const rows = [['XS', '32–34', '26–28'], ['S', '35–37', '29–31'], ['M', '38–40', '32–34'], ['L', '41–43', '35–37'], ['XL', '44–46', '38–40']];
-  openModal({
-    title: 'Size guide',
-    content: h('div', null,
-      h('p', { class: 'u-muted u-small' }, 'Measurements in inches. If you are between sizes, size up.'),
-      h('table', { class: 'p-table' },
-        h('thead', null, h('tr', null, h('th', null, 'Size'), h('th', null, 'Chest'), h('th', null, 'Waist'))),
-        h('tbody', null, rows.map((r) => h('tr', null, r.map((c) => h('td', null, c))))))),
-  });
-}
-
 /** Set by the page so the rating link can switch tabs. */
 let openReviewsTab = () => {};
 
@@ -295,100 +279,40 @@ function specsTab(product) {
 }
 
 /**
- * Reviews tab: breakdown, sort, paginated list and form.
+ * Reviews tab: score summary + RatingBreakdown (click a bar to filter),
+ * ReviewList (self-managed sort + "load more") and ReviewForm (which shows a
+ * sign-in prompt for guests). Submitting a review refreshes list + breakdown.
  * @param {object} product
  */
 function reviewsTab(product) {
-  let sort = 'newest';
-  let page = 1;
-  let loaded = [];
+  const list = ReviewList({ productId: product.id, pageSize: REVIEW_PAGE_SIZE });
   const breakdownHost = h('div', { class: 'p-reviews__breakdown' });
-  const listHost = h('div', { class: 'p-reviews__list' }, loadingBlock('Loading reviews…'));
-  const moreBtn = h('button', { type: 'button', class: 'p-reviews__more', hidden: true, onClick: () => load(page + 1) }, 'Show more reviews');
-  const formHost = h('div', { class: 'p-reviews__form' });
-
-  const sortSel = h('select', {
-    class: 'p-select', 'aria-label': 'Sort reviews',
-    onChange: (e) => { sort = e.target.value; load(1); },
-  },
-    [['newest', 'Newest'], ['helpful', 'Most helpful'], ['highest', 'Highest rated'], ['lowest', 'Lowest rated']]
-      .map(([v, l]) => h('option', { value: v }, l)));
+  const filterNote = h('p', { class: 'p-reviews__filter u-small', 'aria-live': 'polite' });
 
   function renderBreakdown() {
     let data = null;
     try { data = ratingBreakdown(product.id); } catch { data = null; }
     breakdownHost.replaceChildren(data && data.total
-      ? RatingBreakdown({ breakdown: data, productId: product.id, ...data })
-      : h('p', { class: 'u-muted' }, 'No ratings yet.'));
-  }
-
-  async function onHelpful(reviewId) {
-    try {
-      await markHelpful(reviewId);
-      toast('Thanks for your feedback!', 'success');
-    } catch (err) {
-      toast(err.message || 'Could not record your vote', 'error');
-    }
-  }
-
-  async function load(p) {
-    moreBtn.disabled = true;
-    if (p === 1) listHost.replaceChildren(loadingBlock('Loading reviews…'));
-    try {
-      const res = await listReviews(product.id, { sort, page: p, pageSize: REVIEW_PAGE_SIZE });
-      const items = itemsOf(res);
-      loaded = p === 1 ? items : loaded.concat(items);
-      page = p;
-      const total = (res && res.total) ?? loaded.length;
-      const pages = (res && res.pages) ?? (items.length < REVIEW_PAGE_SIZE ? p : p + 1);
-      listHost.replaceChildren(loaded.length
-        ? ReviewList({ reviews: loaded, productId: product.id, onHelpful })
-        : h('div', { class: 'p-reviews__none' },
-          icon('star', 28),
-          h('p', null, 'No reviews yet. Be the first to share your thoughts!')));
-      moreBtn.hidden = page >= pages;
-      moreBtn.textContent = `Show more reviews (${number(Math.max(0, total - loaded.length))} more)`;
-      if (!(total > loaded.length)) moreBtn.textContent = 'Show more reviews';
-    } catch (err) {
-      listHost.replaceChildren(errorBlock(err, () => load(p)));
-    } finally {
-      moreBtn.disabled = false;
-    }
-  }
-
-  function renderForm() {
-    if (!currentUser()) {
-      const next = location.hash.replace(/^#/, '');
-      formHost.replaceChildren(h('div', { class: 'p-reviews__signin' },
-        h('p', null, 'Have you used this product?'),
-        h('a', { class: 'p-btn-link', href: '#' + withQuery('/login', { next }) }, 'Sign in to write a review')));
-      return;
-    }
-    formHost.replaceChildren(
-      h('h3', { class: 'p-reviews__form-title' }, 'Write a review'),
-      ReviewForm({
+      ? RatingBreakdown({
         productId: product.id,
-        onSubmit: async (values) => {
-          try {
-            await addReview(product.id, values);
-            toast('Thanks! Your review has been posted.', 'success');
-            renderBreakdown();
-            sortSel.value = 'newest';
-            sort = 'newest';
-            await load(1);
-            formHost.replaceChildren(h('p', { class: 'p-alert p-alert--success' }, 'Your review was posted. Thank you!'));
-          } catch (err) {
-            toast(err.message || 'Could not post your review', 'error');
-            throw err;
-          }
+        breakdown: data,
+        onSelect: (stars) => {
+          if (typeof list.filterRating === 'function') list.filterRating(stars || null);
+          filterNote.textContent = stars ? `Showing ${stars}-star reviews only.` : '';
         },
-      }));
+      })
+      : h('p', { class: 'u-muted' }, 'No ratings yet — be the first!'));
   }
+
+  const form = ReviewForm({
+    productId: product.id,
+    onSubmitted: () => {
+      renderBreakdown();
+      if (typeof list.refresh === 'function') list.refresh();
+    },
+  });
 
   renderBreakdown();
-  renderForm();
-  load(1);
-
   return h('div', { class: 'p-reviews', id: 'reviews' },
     h('div', { class: 'p-reviews__side' },
       h('div', { class: 'p-reviews__score' },
@@ -396,11 +320,11 @@ function reviewsTab(product) {
         Rating({ value: product.rating, size: 18 }),
         h('span', { class: 'u-small u-muted' }, `${number(product.reviewCount || 0)} ${pluralize(product.reviewCount || 0, 'review')}`)),
       breakdownHost,
-      formHost),
+      filterNote),
     h('div', { class: 'p-reviews__main' },
-      h('div', { class: 'p-reviews__toolbar' }, h('h3', null, 'Customer reviews'), sortSel),
-      listHost,
-      moreBtn));
+      h('h3', { class: 'p-reviews__title' }, 'Customer reviews'),
+      list,
+      h('div', { class: 'p-reviews__form' }, form)));
 }
 
 /* ------------------------------------------------------------------------ */
@@ -513,9 +437,7 @@ export default async function productPage(ctx) {
   });
   const tabsSection = h('section', { class: 'p-product__tabs', id: 'details' }, tabs);
   openReviewsTab = () => {
-    const btn = tabsSection.querySelector('[role="tab"][id*="reviews"], [data-tab="reviews"], [aria-controls*="reviews"]')
-      || [...tabsSection.querySelectorAll('[role="tab"], button')].find((b) => /reviews/i.test(b.textContent));
-    if (btn) btn.click();
+    if (typeof tabs.select === 'function') tabs.select('reviews');
     tabsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 

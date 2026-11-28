@@ -69,18 +69,19 @@ function slideEl(s, i) {
       h('span', { class: 'p-home__blob p-home__blob--c' })));
 }
 
-/** Store promises strip. */
+/** Store promises strip (content.valueProps, with a built-in fallback). */
 function valueProps() {
-  const items = [
-    ['truck', 'Free shipping', 'On orders over $50'],
-    ['refresh', '30-day returns', 'No questions asked'],
-    ['shield', 'Secure checkout', 'Your data stays private'],
-    ['tag', 'Weekly deals', 'New markdowns every Monday'],
+  const fallback = [
+    { icon: 'truck', title: 'Free shipping', text: 'On orders over $50' },
+    { icon: 'refresh', title: '30-day returns', text: 'No questions asked' },
+    { icon: 'shield', title: 'Secure checkout', text: 'Your data stays private' },
+    { icon: 'tag', title: 'Weekly deals', text: 'New markdowns every Monday' },
   ];
+  const items = Array.isArray(content.valueProps) && content.valueProps.length ? content.valueProps : fallback;
   return h('ul', { class: 'p-home__props', 'aria-label': 'Why shop with us' },
-    items.map(([ic, t, d]) => h('li', { class: 'p-home__prop' },
-      h('span', { class: 'p-home__prop-icon' }, icon(ic, 22)),
-      h('span', null, h('strong', null, t), h('span', { class: 'u-small u-muted' }, d)))));
+    items.map((v) => h('li', { class: 'p-home__prop' },
+      h('span', { class: 'p-home__prop-icon' }, icon(v.icon || 'check', 22)),
+      h('span', null, h('strong', null, v.title), h('span', { class: 'u-small u-muted' }, v.text)))));
 }
 
 /** Top-level category tiles. */
@@ -133,7 +134,7 @@ async function dealSection() {
         h('div', { class: 'p-home__deal-price' },
           moneyPair(hero.price, hero.compareAtPrice),
           h('span', { class: 'p-home__deal-save' }, `Save ${money(hero.compareAtPrice - hero.price)} (${percent(discountRatio(hero))})`)),
-        h('div', { class: 'p-home__deal-timer' }, h('span', { class: 'u-small u-muted' }, 'Offer ends in'), Countdown({ to: endOfWeek().toISOString() })),
+        h('div', { class: 'p-home__deal-timer' }, Countdown({ to: endOfWeek().toISOString(), label: 'Offer ends in' })),
         h('div', { class: 'p-home__deal-actions' },
           addBtn,
           h('a', { class: 'p-link', href: '#/deals' }, 'All deals', icon('chevronRight', 16))))),
@@ -189,9 +190,11 @@ export default async function homePage(ctx) { // eslint-disable-line no-unused-v
       asyncSlot(h('div', { class: 'p-home__brands-skel' }), brandStrip),
       asyncSlot(h('span'), recentlyViewed),
       h('section', { class: 'p-home__newsletter' },
-        h('div', { class: 'p-home__newsletter-text' },
-          icon('bell', 28),
-          h('h2', null, 'Get the weekly deals email'),
-          h('p', { class: 'u-muted' }, 'One email a week with new arrivals and our best offers. Unsubscribe any time.')),
-        NewsletterForm())));
+        h('span', { class: 'p-home__newsletter-icon', 'aria-hidden': 'true' }, icon('bell', 28)),
+        NewsletterForm({
+          title: 'Get the weekly deals email',
+          text: 'One email a week with new arrivals and our best offers. Unsubscribe any time.',
+          variant: 'card',
+          source: 'home',
+        }))));
 }

@@ -16,6 +16,11 @@
 import { db } from '../core/db.js';
 import { bus } from '../core/events.js';
 import { listOrders } from '../services/orders.js';
+import {
+  createProduct as catalogCreate,
+  updateProduct as catalogUpdate,
+  deleteProduct as catalogDelete,
+} from '../services/catalog.js';
 
 /**
  * Table names used by the services layer (mirrors services/_internal.js).
@@ -216,26 +221,23 @@ export function emitCatalogChanged(detail = {}) {
 }
 
 /**
- * Create a product.
+ * Create a product (validated by the catalog service, which throws a
+ * ServiceError with `details.field` on invalid input).
  * @param {object} data product fields
  * @returns {Promise<object>} the stored product
  */
 export async function createProduct(data) {
-  const row = await table('products').insert(data);
-  emitCatalogChanged({ action: 'create', id: row?.id });
-  return row;
+  return catalogCreate(data);
 }
 
 /**
- * Patch a product.
+ * Patch a product (validated by the catalog service).
  * @param {string} id
  * @param {object} patch
  * @returns {Promise<object|null>}
  */
 export async function updateProduct(id, patch) {
-  const row = await table('products').update(id, patch);
-  emitCatalogChanged({ action: 'update', id });
-  return row;
+  return catalogUpdate(id, patch);
 }
 
 /**
@@ -249,23 +251,31 @@ export async function updateProducts(ids, patch) {
   let n = 0;
   for (const id of ids) {
     const p = typeof patch === 'function' ? patch(await t.find(id)) : patch;
-    if (p && await t.update(id, p)) n += 1;
+    if (!p) continue;
+    try {
+      if (await catalogUpdate(id, p)) n += 1;
+    } catch (err) {
+      console.warn('[admin] bulk update skipped', id, err);
+    }
   }
-  emitCatalogChanged({ action: 'bulk-update', ids });
   return n;
 }
 
 /**
- * Delete products.
+ * Delete products. Products referenced by orders are archived instead
+ * (handled by the catalog service) so order history stays intact.
  * @param {string[]} ids
- * @returns {Promise<number>} number removed
+ * @returns {Promise<{removed:number, archived:number}>}
  */
 export async function removeProducts(ids) {
-  const t = table('products');
-  let n = 0;
-  for (const id of ids) if (await t.remove(id)) n += 1;
-  emitCatalogChanged({ action: 'remove', ids });
-  return n;
+  let removed = 0;
+  let archived = 0;
+  for (const id of ids) {
+    const r = await catalogDelete(id);
+    if (r?.removed) removed += 1;
+    if (r?.archived) archived += 1;
+  }
+  return { removed, archived };
 }
 
 /**
