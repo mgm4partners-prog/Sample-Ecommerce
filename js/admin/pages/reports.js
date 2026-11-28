@@ -530,7 +530,7 @@ export default async function reportsPage(ctx = {}) {
     onChange: (v) => {
       tab = v;
       // Keep the URL deep-linkable without triggering a re-route.
-      history.replaceState(history.state, '', `${location.pathname}${location.search}#/reports?tab=${v}`);
+      history.replaceState(history.state, '', `#/reports?tab=${v}`);
       draw();
     },
   });

@@ -201,7 +201,9 @@ export function createRouter({ routes, outlet, notFound, beforeEach }) {
       return;
     }
     if (opts.replace) {
-      history.replaceState(history.state, '', location.pathname + location.search + href);
+      // Hash-only relative URL: resolves against the current document, so a
+      // path like "//index.html" is never re-parsed as a protocol-relative URL.
+      history.replaceState(history.state, '', href);
       resolve();
     } else {
       location.hash = href;
@@ -217,7 +219,7 @@ export function createRouter({ routes, outlet, notFound, beforeEach }) {
       started = true;
       window.addEventListener('hashchange', onHashChange);
       if (!location.hash || location.hash === '#') {
-        history.replaceState(history.state, '', location.pathname + location.search + '#/');
+        history.replaceState(history.state, '', '#/');
       }
       resolve();
     },
