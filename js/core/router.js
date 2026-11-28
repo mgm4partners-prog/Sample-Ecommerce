@@ -149,6 +149,7 @@ export function createRouter({ routes, outlet, notFound, beforeEach }) {
     redirects = 0;
 
     outlet.setAttribute('aria-busy', 'true');
+    const titleBefore = document.title;
     let node;
     try {
       const view = route ? route.view : notFound;
@@ -170,7 +171,11 @@ export function createRouter({ routes, outlet, notFound, beforeEach }) {
       }
     }
     if (!route && !title) title = 'Page not found';
-    document.title = title ? `${title} · ${APP_NAME}` : APP_NAME;
+    // Pages may set document.title themselves while rendering (e.g. with the
+    // product name); only apply the route title if the view did not.
+    if (document.title === titleBefore || !document.title) {
+      document.title = title ? `${title} · ${APP_NAME}` : APP_NAME;
+    }
 
     currentCtx = { path, params: ctx.params, query, route: route ? route.path : null };
     window.scrollTo(0, 0);

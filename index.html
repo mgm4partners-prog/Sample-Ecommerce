@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ShopLite — a dependency-free demo storefront. All products, brands and reviews are fictional.">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light dark">
+  <title>ShopLite</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bdb'/%3E%3Cpath d='M9 11h14l-1.5 11a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M12.5 11V9.5a3.5 3.5 0 0 1 7 0V11' fill='none' stroke='white' stroke-width='2.2'/%3E%3C/svg%3E">
+  <script>
+    // Apply the saved theme before first paint to avoid a light/dark flash.
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('shoplite:theme'));
+        if (t !== 'light' && t !== 'dark') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) { /* storage unavailable */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/utilities.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#outlet">Skip to content</a>
+  <div id="app" class="l-app">
+    <div id="site-header" class="l-header"></div>
+    <main id="outlet" class="l-main" tabindex="-1">
+      <div class="l-boot" role="status">
+        <span class="l-boot__spinner" aria-hidden="true"></span>
+        <span>Loading ShopLite…</span>
+      </div>
+    </main>
+    <div id="site-footer" class="l-footer"></div>
+    <div id="overlays" class="l-overlays"></div>
+  </div>
+  <noscript>
+    <div class="l-noscript">
+      <h1>JavaScript required</h1>
+      <p>ShopLite is a browser-only demo store and needs JavaScript enabled to run.
+        Please enable JavaScript and reload the page.</p>
+    </div>
+  </noscript>
+</body>
+</html>

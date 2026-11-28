@@ -1,0 +1,112 @@
+/* ==========================================================================
+   ShopLite — utilities.css
+   Single-purpose helper classes (prefix .u-). Keep these small and composable.
+   ========================================================================== */
+
+/* Layout ------------------------------------------------------------------ */
+.u-container {
+  width: 100%;
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .u-container {
+    padding-inline: var(--space-6);
+  }
+}
+
+.u-flex { display: flex; }
+.u-grid { display: grid; gap: var(--space-4); }
+
+/* Vertical stack with consistent gaps */
+.u-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Horizontal row, items vertically centred */
+.u-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.u-between { justify-content: space-between; }
+
+.u-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.u-wrap { flex-wrap: wrap; }
+
+.u-gap-2 { gap: var(--space-2); }
+.u-gap-4 { gap: var(--space-4); }
+.u-gap-6 { gap: var(--space-6); }
+
+/* Spacing ----------------------------------------------------------------- */
+.u-mt-4 { margin-top: var(--space-4); }
+.u-mb-4 { margin-bottom: var(--space-4); }
+
+/* Text -------------------------------------------------------------------- */
+.u-muted { color: var(--color-muted); }
+.u-small { font-size: var(--text-sm); }
+.u-bold { font-weight: 600; }
+.u-text-center { text-align: center; }
+
+.u-truncate {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* Surfaces ---------------------------------------------------------------- */
+.u-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-5);
+}
+
+.u-divider {
+  border: 0;
+  height: 1px;
+  width: 100%;
+  background: var(--color-border);
+  margin-block: var(--space-4);
+}
+
+/* Visibility -------------------------------------------------------------- */
+.u-hidden { display: none !important; }
+
+/* Visually hidden but available to assistive tech */
+.u-sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Make an sr-only element visible when focused (e.g. skip links) */
+.u-sr-only:focus,
+.u-sr-only:focus-within {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+  white-space: normal !important;
+}
