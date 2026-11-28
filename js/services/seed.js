@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   storeName: 'ShopLite',
   currency: 'USD',
   taxRate: 0.08,
-  freeShippingThreshold: 7500,
+  freeShippingThreshold: 5000,
   defaultRegion: 'default',
   lowStockThreshold: 5,
   allowGuestCheckout: true,
