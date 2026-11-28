@@ -30,9 +30,11 @@ export class Table {
 
   /** @private */
   _rows() {
-    if (!this._cache) {
+    // Re-read if storage was wiped (storage.clearAll) since we cached.
+    if (!this._cache || this._gen !== storage.generation) {
       const rows = storage.get(this._key, []);
       this._cache = Array.isArray(rows) ? rows : [];
+      this._gen = storage.generation;
     }
     return this._cache;
   }
@@ -40,6 +42,7 @@ export class Table {
   /** @private */
   _save(rows) {
     this._cache = rows;
+    this._gen = storage.generation;
     storage.set(this._key, rows);
   }
 

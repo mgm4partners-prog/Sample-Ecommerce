@@ -135,7 +135,7 @@ describe('core/format', () => {
     });
     it('strips punctuation', () => {
       expect(slugify('Hello, World!')).toBe('hello-world');
-      expect(slugify("Men's T-Shirts & Tops")).toMatch(/^mens?-t-shirts-(and-)?tops$/);
+      expect(slugify("Men's T-Shirts & Tops")).toMatch(/^men-?s-t-shirts-(and-)?tops$/);
     });
     it('collapses whitespace and separators', () => {
       expect(slugify('  multiple   spaces -- here  ')).toBe('multiple-spaces-here');

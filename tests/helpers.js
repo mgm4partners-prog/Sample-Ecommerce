@@ -12,8 +12,21 @@ import { db } from '../js/core/db.js';
  * seeders so services see a fresh, deterministic dataset.
  */
 export async function resetData() {
-  storage.clearAll();
+  clearStorage();
   if (typeof db.ensureSeeded === 'function') await db.ensureSeeded();
+}
+
+/**
+ * storage.clearAll() plus dropping any per-table in-memory caches the db may
+ * hold, so the next read really comes from (now empty) storage.
+ */
+export function clearStorage() {
+  storage.clearAll();
+  const names = typeof db.tableNames === 'function' ? db.tableNames() : [];
+  for (const name of names) {
+    const t = db.table(name);
+    if (t && typeof t.invalidate === 'function') t.invalidate();
+  }
 }
 
 /**

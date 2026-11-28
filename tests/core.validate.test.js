@@ -161,8 +161,8 @@ describe('core/validate', () => {
       expect(bad(rules.cardNumber, '4242abcd42424242')).toBe(true);
       expect(bad(rules.cardNumber, 'not a card')).toBe(true);
     });
-    it('rejects empty input', () => {
-      expect(bad(rules.cardNumber, '')).toBe(true);
+    it('leaves empty input to rules.required (optional-field convention)', () => {
+      expect(ok(rules.cardNumber, '')).toBe(true);
     });
   });
 
@@ -190,7 +190,8 @@ describe('core/validate', () => {
     it('rejects malformed strings', () => {
       expect(bad(rules.cardExpiry, 'abc')).toBe(true);
       expect(bad(rules.cardExpiry, '12/')).toBe(true);
-      expect(bad(rules.cardExpiry, '')).toBe(true);
+      expect(bad(rules.cardExpiry, '1230')).toBe(true);
+      expect(bad(rules.cardExpiry, '12/2')).toBe(true);
     });
   });
 
@@ -204,6 +205,22 @@ describe('core/validate', () => {
       expect(bad(rules.cvc, '12345')).toBe(true);
       expect(bad(rules.cvc, '12a')).toBe(true);
     });
+  });
+
+  describe('empty values', () => {
+    // Convention: every rule except `required` accepts empty values, so optional
+    // fields can be validated with e.g. [rules.phone] alone.
+    const optionalRules = {
+      email: rules.email, minLength: rules.minLength(3), numeric: rules.numeric, min: rules.min(1),
+      postalCode: rules.postalCode, phone: rules.phone, cardNumber: rules.cardNumber,
+      cardExpiry: rules.cardExpiry, cvc: rules.cvc
+    };
+    for (const [name, rule] of Object.entries(optionalRules)) {
+      it(`${name} accepts an empty value`, () => {
+        expect(ok(rule, '')).toBe(true);
+        expect(ok(rule, undefined)).toBe(true);
+      });
+    }
   });
 
   describe('validate()', () => {

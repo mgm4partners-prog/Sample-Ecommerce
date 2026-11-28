@@ -60,7 +60,7 @@ export const rules = {
 
   /** Basic e-mail shape. */
   email: (v) =>
-    isEmpty(v) || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim()) ? null : 'Enter a valid email address.',
+    isEmpty(v) || /^[^\s@]+@(?!-)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(String(v).trim()) ? null : 'Enter a valid email address.',
 
   /** @param {number} n */
   minLength: (n) => (v) =>
@@ -109,6 +109,8 @@ export const rules = {
   /** 12–19 digits passing the Luhn check. */
   cardNumber: (v) => {
     if (isEmpty(v)) return null;
+    // Only digits plus spaces/dashes as separators; letters are invalid.
+    if (!/^[\d\s-]+$/.test(String(v).trim())) return 'Enter a valid card number.';
     const d = digits(v);
     return d.length >= 12 && d.length <= 19 && luhn(d) ? null : 'Enter a valid card number.';
   },

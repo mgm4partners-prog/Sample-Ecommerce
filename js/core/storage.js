@@ -116,7 +116,12 @@ export const storage = {
   /** Remove every `shoplite:` key (other apps' keys are untouched). */
   clearAll() {
     for (const k of this.keys()) this.remove(k);
+    // Bumped so caches built on top of storage (e.g. db tables) know to re-read.
+    this.generation += 1;
   },
+
+  /** Incremented on every clearAll(); lets dependent caches detect a wipe. */
+  generation: 0,
 };
 
 export default storage;

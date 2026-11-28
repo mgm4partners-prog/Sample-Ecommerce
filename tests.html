@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShopLite tests</title>
+  <style>
+    :root {
+      --bg: #f7f7f9; --surface: #fff; --text: #1d1f24; --muted: #6b7080; --border: #e2e4ea;
+      --pass: #1a7f37; --fail: #cf222e; --skip: #9a6700;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111318; --surface: #1a1d24; --text: #e6e8ee; --muted: #9aa0ad; --border: #2c303a;
+        --pass: #3fb950; --fail: #f85149; --skip: #d29922; }
+    }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header { padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--surface);
+      display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    header h1 { font-size: 18px; margin: 0; }
+    header form { display: flex; gap: 8px; margin-left: auto; }
+    header input { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); }
+    header button, header a { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); text-decoration: none; font-size: 14px; cursor: pointer; }
+    main { padding: 16px 24px; max-width: 1100px; }
+    .t-summary { font-weight: 600; padding: 12px 16px; border-radius: 8px; margin-bottom: 12px;
+      background: var(--surface); border: 1px solid var(--border); position: sticky; top: 0; }
+    .t-summary--pass { border-left: 6px solid var(--pass); }
+    .t-summary--fail { border-left: 6px solid var(--fail); }
+    .t-progress { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+    .t-suite { margin: 4px 0; }
+    .t-suite > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+    .t-suite--failed > summary { color: var(--fail); }
+    .t-test { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 2px 0 2px 16px; font-size: 14px; }
+    .t-badge { font: 600 11px/1.6 ui-monospace, monospace; padding: 0 6px; border-radius: 4px; color: #fff; }
+    .t-test--pass .t-badge { background: var(--pass); }
+    .t-test--fail .t-badge { background: var(--fail); }
+    .t-test--skip .t-badge { background: var(--skip); }
+    .t-test--skip .t-test__name { color: var(--muted); }
+    .t-test__time { color: var(--muted); font-size: 12px; }
+    .t-test__error { flex-basis: 100%; margin: 4px 0 8px; padding: 8px 12px; background: var(--surface);
+      border: 1px solid var(--fail); border-radius: 6px; white-space: pre-wrap; font-size: 12px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ShopLite test suite</h1>
+    <a href="./">Storefront</a>
+    <a href="./admin.html">Admin</a>
+    <form method="get">
+      <input name="grep" placeholder="Filter tests (e.g. cart)" aria-label="Filter tests">
+      <button type="submit">Run</button>
+    </form>
+  </header>
+  <main>
+    <div id="test-results">Loading tests…</div>
+  </main>
+  <script>
+    // Keep the filter box in sync with ?grep=
+    const g = new URLSearchParams(location.search).get('grep');
+    if (g) document.querySelector('input[name="grep"]').value = g;
+  </script>
+  <script type="module" src="./tests/run.js"></script>
+</body>
+</html>

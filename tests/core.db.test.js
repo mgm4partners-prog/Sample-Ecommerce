@@ -7,12 +7,14 @@
 import { describe, it, expect, beforeEach } from './framework.js';
 import { db, delay } from '../js/core/db.js';
 import { storage } from '../js/core/storage.js';
-import { ISO_RE } from './helpers.js';
+import { ISO_RE, clearStorage } from './helpers.js';
 
 const T = '__test_items';
 
 describe('core/db', () => {
-  beforeEach(() => storage.clearAll());
+  // clearStorage() = storage.clearAll() + cache invalidation, so one caching
+  // issue does not cascade; the plain clearAll() contract is tested below.
+  beforeEach(() => clearStorage());
 
   describe('Table basics', () => {
     it('starts empty', () => {
@@ -178,7 +180,7 @@ describe('core/db', () => {
       expect(db.table('__test_other').count()).toBe(0);
     });
 
-    it('storage.clearAll() wipes tables', () => {
+    it('storage.clearAll() alone wipes tables (no stale in-memory cache)', () => {
       db.table(T).insert({ id: 'a' });
       storage.clearAll();
       expect(db.table(T).count()).toBe(0);
